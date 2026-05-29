@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>网络热搜聚合站</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+            animation: slideDown 0.5s ease-out;
+        }
+
+        header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+            justify-content: center;
+        }
+
+        .tab-btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            background: white;
+            color: #667eea;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.95em;
+        }
+
+        .tab-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .tab-btn.active {
+            background: #ffd700;
+            color: #333;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+
+        .content {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            animation: fadeIn 0.5s ease-out;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .trending-list {
+            list-style: none;
+        }
+
+        .trending-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f8f9ff;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid #667eea;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .trending-item:hover {
+            background: #e8eaff;
+            transform: translateX(5px);
+            box-shadow: 0 3px 10px rgba(102, 126, 234, 0.2);
+        }
+
+        .rank {
+            min-width: 35px;
+            width: 35px;
+            height: 35px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.9em;
+            flex-shrink: 0;
+        }
+
+        .trending-item.rank-1 .rank {
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            color: #333;
+            font-size: 1.1em;
+        }
+
+        .trending-item.rank-2 .rank {
+            background: linear-gradient(135deg, #c0c0c0 0%, #e8e8e8 100%);
+            color: #333;
+        }
+
+        .trending-item.rank-3 .rank {
+            background: linear-gradient(135deg, #cd7f32 0%, #daa520 100%);
+        }
+
+        .trending-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .trending-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+            font-size: 1.05em;
+            word-break: break-word;
+            line-height: 1.4;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+
+        .trending-meta {
+            font-size: 0.85em;
+            color: #999;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .trending-hot {
+            background: #ff6b6b;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .error {
+            background: #ffe8e8;
+            color: #d32f2f;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border-left: 4px solid #d32f2f;
+        }
+
+        .refresh-btn {
+            display: block;
+            margin: 20px auto 0;
+            padding: 10px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .refresh-btn:hover {
+            background: #764ba2;
+            transform: scale(1.05);
+        }
+
+        .refresh-btn:active {
+            transform: scale(0.95);
+        }
+
+        .last-update {
+            text-align: center;
+            color: #999;
+            font-size: 0.9em;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+
+        .count-info {
+            text-align: center;
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 2em;
+            }
+
+            .tabs {
+                gap: 8px;
+            }
+
+            .tab-btn {
+                padding: 10px 16px;
+                font-size: 0.85em;
+            }
+
+            .content {
+                padding: 20px;
+                max-height: 75vh;
+            }
+
+            .trending-item {
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔥 网络热搜聚合站</h1>
+            <p>实时汇总全网最热的话题</p>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-platform="zhihu">知乎热榜</button>
+            <button class="tab-btn" data-platform="xiaohongshu">小红书热搜</button>
+            <button class="tab-btn" data-platform="weibo">微博热搜</button>
+            <button class="tab-btn" data-platform="douyin">抖音热搜</button>
+            <button class="tab-btn" data-platform="yahoo">雅虎热搜</button>
+            <button class="tab-btn" data-platform="twitter">X平台热搜</button>
+            <button class="tab-btn" data-platform="google">Google热搜</button>
+            <button class="tab-btn" data-platform="reddit">Reddit热搜</button>
+        </div>
+
+        <div class="content">
+            <!-- 知乎热榜 -->
+            <div class="tab-content active" id="zhihu">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+
+            <!-- 小红书热搜 -->
+            <div class="tab-content" id="xiaohongshu">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+
+            <!-- 微博热搜 -->
+            <div class="tab-content" id="weibo">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+
+            <!-- 抖音热搜 -->
+            <div class="tab-content" id="douyin">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+
+            <!-- 雅虎热搜 -->
+            <div class="tab-content" id="yahoo">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+
+            <!-- X平台热搜 -->
+            <div class="tab-content" id="twitter">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+
+            <!-- Google热搜 -->
+            <div class="tab-content" id="google">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+
+            <!-- Reddit热搜 -->
+            <div class="tab-content" id="reddit">
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========================
+        // 模拟数据库 - 每个平台30条热搜
+        // ========================
+        const MOCK_DATA = {
+            'zhihu': [
+                { title: '如何高效学习编程？', hot: '50.2K', desc: '编程学习方法论', url: 'https://www.zhihu.com/search?type=content&q=%E5%A6%82%E4%BD%95%E9%AB%98%E6%95%88%E5%AD%A6%E4%B9%A0%E7%BC%96%E7%A8%8B' },
+                { title: '2024年最佳技术趋势分析', hot: '48.5K', desc: '科技发展方向', url: 'https://www.zhihu.com/search?type=content&q=2024%E5%B9%B4%E6%9C%80%E4%BD%B3%E6%8A%80%E6%9C%AF%E8%B6%8B%E5%8A%BF' },
+                { title: '如何找到理想工作？', hot: '45.1K', desc: '职业发展建议', url: 'https://www.zhihu.com/search?type=content&q=%E5%A6%82%E4%BD%95%E6%89%BE%E5%88%B0%E7%90%86%E6%83%B3%E5%B7%A5%E4%BD%9C' },
+                { title: '生活中的心理学知识', hot: '42.8K', desc: '心理学应用', url: 'https://www.zhihu.com/search?type=content&q=%E7%94%9F%E6%B4%BB%E4%B8%AD%E7%9A%84%E5%BF%83%E7%90%86%E5%AD%A6%E7%9F%A5%E8%AF%86' },
+                { title: '如何提高工作效率？', hot: '40.3K', desc: '工作管理技巧', url: 'https://www.zhihu.com/search?type=content&q=%E5%A6%82%E4%BD%95%E6%8F%90%E9%AB%98%E5%B7%A5%E4%BD%9C%E6%95%88%E7%8E%87' },
+                { title: '机器学习入门指南', hot: '38.7K', desc: 'AI学习路径', url: 'https://www.zhihu.com/search?type=content&q=%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0%E5%85%A5%E9%97%A8' },
+                { title: '前端开发最佳实践', hot: '36.4K', desc: '前端技术', url: 'https://www.zhihu.com/search?type=content&q=%E5%89%8D%E7%AB%AF%E5%BC%80%E5%8F%91%E6%9C%80%E4%BD%B3%E5%AE%9E%E8%B7%B5' },
+                { title: '如何养成好习惯？', hot: '34.9K', desc: '习惯养成', url: 'https://www.zhihu.com/search?type=content&q=%E5%A6%82%E4%BD%95%E5%85%BB%E6%88%90%E5%A5%BD%E4%B9%A0%E6%83%AF' },
+                { title: '互联网产品设计思路', hot: '32.1K', desc: '产品设计', url: 'https://www.zhihu.com/search?type=content&q=%E4%BA%92%E8%81%94%E7%BD%91%E4%BA%A7%E5%93%81%E8%AE%BE%E8%AE%A1' },
+                { title: '区块链技术解析', hot: '30.5K', desc: '区块链应用', url: 'https://www.zhihu.com/search?type=content&q=%E5%8C%BA%E5%9D%97%E9%93%BE%E6%8A%80%E6%9C%AF' },
+                { title: '如何有效沟通？', hot: '28.9K', desc: '沟通技巧', url: 'https://www.zhihu.com/search?type=content&q=%E5%A6%82%E4%BD%95%E6%9C%89%E6%95%88%E6%B2%9F%E9%80%9A' },
+                { title: '云计算基础概念', hot: '27.3K', desc: '云计算入门', url: 'https://www.zhihu.com/search?type=content&q=%E4%BA%91%E8%AE%A1%E7%AE%97%E5%9F%BA%E7%A4%8E' },
+                { title: '数据分析职业发展', hot: '25.8K', desc: '数据分析', url: 'https://www.zhihu.com/search?type=content&q=%E6%95%B0%E6%8D%AE%E5%88%86%E6%9E%90' },
+                { title: '如何创业成功？', hot: '24.2K', desc: '创业指南', url: 'https://www.zhihu.com/search?type=content&q=%E5%A6%82%E4%BD%95%E5%88%9B%E4%B8%9A' },
+                { title: '网络安全防护指南', hot: '22.6K', desc: '安全知识', url: 'https://www.zhihu.com/search?type=content&q=%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8%E9%98%B2%E6%8A%A4' },
+                { title: '移动应用开发趋势', hot: '21.4K', desc: '移动开发', url: 'https://www.zhihu.com/search?type=content&q=%E7%A7%BB%E5%8A%A8%E5%BA%94%E7%94%A8%E5%BC%80%E5%8F%91' },
+                { title: '如何管理个人财务？', hot: '20.1K', desc: '财务规划', url: 'https://www.zhihu.com/search?type=content&q=%E4%B8%AA%E4%BA%BA%E8%B4%A2%E5%8A%A1%E7%AE%A1%E7%90%86' },
+                { title: '人工智能伦理问题', hot: '19.5K', desc: 'AI伦理', url: 'https://www.zhihu.com/search?type=content&q=%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E4%BC%A6%E7%90%86' },
+                { title: '全栈开发技能树', hot: '18.3K', desc: '全栈开发', url: 'https://www.zhihu.com/search?type=content&q=%E5%85%A8%E6%A0%88%E5%BC%80%E5%8F%91' },
+                { title: '如何做好代码审查？', hot: '17.7K', desc: '代码质量', url: 'https://www.zhihu.com/search?type=content&q=%E4%BB%A3%E7%A0%81%E5%AE%A1%E6%9F%A5' },
+                { title: '微服务架构设计', hot: '16.9K', desc: '系统架构', url: 'https://www.zhihu.com/search?type=content&q=%E5%BE%AE%E6%9C%8D%E5%8A%A1%E6%9E%B6%E6%9E%84' },
+                { title: '如何进行项目管理？', hot: '16.1K', desc: '项目管理', url: 'https://www.zhihu.com/search?type=content&q=%E9%A1%B9%E7%9B%AE%E7%AE%A1%E7%90%86' },
+                { title: '深度学习框架对比', hot: '15.4K', desc: '深度学习', url: 'https://www.zhihu.com/search?type=content&q=%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0' },
+                { title: '前景最好的编程语言', hot: '14.8K', desc: '语言对比', url: 'https://www.zhihu.com/search?type=content&q=%E7%BC%96%E7%A8%8B%E8%AF%AD%E8%A8%80' },
+                { title: '如何做好技术分享？', hot: '14.2K', desc: '演讲技巧', url: 'https://www.zhihu.com/search?type=content&q=%E6%8A%80%E6%9C%AF%E5%88%86%E4%BA%AB' },
+                { title: '数据库性能优化', hot: '13.6K', desc: '数据库', url: 'https://www.zhihu.com/search?type=content&q=%E6%95%B0%E6%8D%AE%E5%BA%93%E4%BC%98%E5%8C%96' },
+                { title: '如何学习新技术？', hot: '13.0K', desc: '学习方法', url: 'https://www.zhihu.com/search?type=content&q=%E5%AD%A6%E4%B9%A0%E6%8A%80%E6%9C%AF' },
+                { title: 'DevOps最佳实践', hot: '12.4K', desc: 'DevOps', url: 'https://www.zhihu.com/search?type=content&q=DevOps' },
+                { title: '如何避免职业倦怠？', hot: '11.8K', desc: '职业健康', url: 'https://www.zhihu.com/search?type=content&q=%E8%81%8C%E4%B8%9A%E5%80%A6%E6%80%A0' },
+                { title: '技术面试准备指南', hot: '11.2K', desc: '面试准备', url: 'https://www.zhihu.com/search?type=content&q=%E6%8A%80%E6%9C%AF%E9%9D%A2%E8%AF%95' }
+            ],
+            'xiaohongshu': [
+                { title: '2024年夏季穿搭指南来啦', hot: '127K', desc: '时尚穿搭', url: 'https://www.xiaohongshu.com/search_result?keyword=%E7%A9%BF%E6%90%AD' },
+                { title: '美妆护肤新品测评', hot: '98K', desc: '美妆产品', url: 'https://www.xiaohongshu.com/search_result?keyword=%E7%BE%8E%E5%A6%86%E4%BA%A7%E5%93%81' },
+                { title: '旅游攻略：热门景点推荐', hot: '85K', desc: '旅游出行', url: 'https://www.xiaohongshu.com/search_result?keyword=%E6%97%85%E6%B8%B8%E6%94%BB%E7%95%A5' },
+                { title: '家居布置灵感分享', hot: '72K', desc: '家居装修', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%AE%B6%E5%B1%85%E5%B8%83%E7%BD%AE' },
+                { title: '健身减肥经验分享', hot: '65K', desc: '健身减肥', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%81%A5%E8%BA%AB%E5%87%8F%E8%82%A5' },
+                { title: '早餐食谱合集30道', hot: '58K', desc: '食谱分享', url: 'https://www.xiaohongshu.com/search_result?keyword=%E6%97%A9%E9%A4%90%E9%A3%9F%E8%B0%B1' },
+                { title: '口红色号对比推荐', hot: '52K', desc: '美妆选购', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%8F%A3%E7%BA%A2%E6%8E%A8%E8%8D%90' },
+                { title: '小红书爆款好物分享', hot: '48K', desc: '好物推荐', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%A5%BD%E7%89%A9%E6%8E%A8%E8%8D%90' },
+                { title: '护肤步骤详细讲解', hot: '45K', desc: '护肤知识', url: 'https://www.xiaohongshu.com/search_result?keyword=%E6%8A%A4%E8%82%A4%E6%95%99%E7%A8%8B' },
+                { title: '便宜好用的平价彩妆', hot: '42K', desc: '彩妆推荐', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%B9%B3%E4%BB%B7%E5%BD%A9%E5%A6%86' },
+                { title: '夏季必备防晒产品', hot: '38K', desc: '防晒护肤', url: 'https://www.xiaohongshu.com/search_result?keyword=%E9%98%B2%E6%99%92%E6%8E%A8%E8%8D%90' },
+                { title: '家常菜做法教程', hot: '35K', desc: '烹饪教程', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%AE%B6%E5%B8%B8%E8%8F%9C' },
+                { title: '瘦脸妆容技巧', hot: '32K', desc: '化妆技巧', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%8C%96%E5%A6%86%E6%8A%80%E5%B7%A7' },
+                { title: '减肥成功分享', hot: '29K', desc: '减肥故事', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%87%8F%E8%82%A5%E6%88%90%E5%8A%9F' },
+                { title: '小资生活方式', hot: '26K', desc: '生活方式', url: 'https://www.xiaohongshu.com/search_result?keyword=%E7%94%9F%E6%B4%BB%E6%96%B9%E5%BC%8F' },
+                { title: '抗衰老护肤方案', hot: '23K', desc: '抗衰老', url: 'https://www.xiaohongshu.com/search_result?keyword=%E6%8A%97%E8%A1%B0%E8%80%81' },
+                { title: '旅游拍照姿势教学', hot: '20K', desc: '拍照技巧', url: 'https://www.xiaohongshu.com/search_result?keyword=%E6%8B%8D%E7%85%A7%E6%8A%80%E5%B7%A7' },
+                { title: '高级感穿搭法则', hot: '18K', desc: '穿搭法则', url: 'https://www.xiaohongshu.com/search_result?keyword=%E9%AB%98%E7%BA%A7%E6%84%9F%E7%A9%BF%E6%90%AD' },
+                { title: '宿舍改造分享', hot: '16K', desc: '宿舍布置', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%AE%BF%E8%88%8D%E5%B8%83%E7%BD%AE' },
+                { title: '睡眠面膜使用心得', hot: '14K', desc: '护肤产品', url: 'https://www.xiaohongshu.com/search_result?keyword=%E9%9D%A2%E8%86%9C%E4%BD%BF%E7%94%A8' },
+                { title: '冬季护肤重点', hot: '12K', desc: '季节护肤', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%AD%A3%E8%8A%82%E6%8A%A4%E8%82%A4' },
+                { title: '穿衣显瘦技巧', hot: '11K', desc: '穿衣搭配', url: 'https://www.xiaohongshu.com/search_result?keyword=%E6%98%BE%E7%98%A6%E6%90%AD%E9%85%8D' },
+                { title: '手工DIY教程', hot: '10K', desc: 'DIY手工', url: 'https://www.xiaohongshu.com/search_result?keyword=DIY%E6%89%8B%E5%B7%A5' },
+                { title: '精致女性必备清单', hot: '9K', desc: '生活清单', url: 'https://www.xiaohongshu.com/search_result?keyword=%E7%B2%BE%E8%87%B4%E7%94%9F%E6%B4%BB' },
+                { title: '美甲款式推荐', hot: '8K', desc: '美甲设计', url: 'https://www.xiaohongshu.com/search_result?keyword=%E7%BE%8E%E7%94%B2' },
+                { title: '面膜测评合集', hot: '7K', desc: '护肤测评', url: 'https://www.xiaohongshu.com/search_result?keyword=%E9%9D%A2%E8%86%9C%E6%B5%8B%E8%AF%84' },
+                { title: '发型烫染分享', hot: '6K', desc: '发型设计', url: 'https://www.xiaohongshu.com/search_result?keyword=%E5%8F%91%E5%9E%8B%E8%AE%BE%E8%AE%A1' },
+                { title: '居家瑜伽教程', hot: '5K', desc: '运动健身', url: 'https://www.xiaohongshu.com/search_result?keyword=%E7%91%9C%E4%BC%BD%E6%95%99%E7%A8%8B' },
+                { title: '香水推荐指南', hot: '4K', desc: '香水选购', url: 'https://www.xiaohongshu.com/search_result?keyword=%E9%A6%99%E6%B0%B4%E6%8E%A8%E8%8D%90' },
+                { title: '节日礼物推荐', hot: '3K', desc: '礼物选择', url: 'https://www.xiaohongshu.com/search_result?keyword=%E7%A4%BC%E7%89%A9%E6%8E%A8%E8%8D%90' }
+            ],
+            'weibo': [
+                { title: '新增个税抵扣政策解读', hot: '高', desc: '政策新闻', url: 'https://s.weibo.com/weibo?q=%E4%B8%AA%E7%A8%8E%E6%94%BF%E7%AD%96' },
+                { title: '春节出游必看指南', hot: '高', desc: '节日出游', url: 'https://s.weibo.com/weibo?q=%E6%98%A5%E8%8A%82%E6%97%85%E6%B8%B8' },
+                { title: '疫情防护最新建议', hot: '中', desc: '健康防护', url: 'https://s.weibo.com/weibo?q=%E5%81%A5%E5%BA%B7%E9%98%B2%E6%8A%A4' },
+                { title: '工作效率提升技巧', hot: '中', desc: '工作技巧', url: 'https://s.weibo.com/weibo?q=%E5%B7%A5%E4%BD%9C%E6%95%88%E7%8E%87' },
+                { title: '家庭理财方案分享', hot: '中', desc: '理财知识', url: 'https://s.weibo.com/weibo?q=%E5%A4%96%E7%90%86%E8%B4%A2' },
+                { title: '明星八卦新闻', hot: '高', desc: '娱乐新闻', url: 'https://s.weibo.com/weibo?q=%E6%98%8E%E6%98%9F' },
+                { title: '体育赛事最新播报', hot: '高', desc: '体育新闻', url: 'https://s.weibo.com/weibo?q=%E4%BD%93%E8%82%B2%E8%B5%9B%E4%BA%8B' },
+                { title: '科技产品发布会', hot: '高', desc: '科技新闻', url: 'https://s.weibo.com/weibo?q=%E6%96%B0%E5%93%81%E5%8F%91%E5%B8%83' },
+                { title: '社会热点事件', hot: '中', desc: '时事新闻', url: 'https://s.weibo.com/weibo?q=%E7%A4%BE%E4%BC%9A%E6%96%B0%E9%97%BB' },
+                { title: '电影电视剧推荐', hot: '中', desc: '娱乐推荐', url: 'https://s.weibo.com/weibo?q=%E7%94%B5%E5%BD%B1%E7%94%B5%E8%A7%86' },
+                { title: '音乐节目播放', hot: '中', desc: '音乐娱乐', url: 'https://s.weibo.com/weibo?q=%E9%9F%B3%E4%B9%90' },
+                { title: '股市行情分析', hot: '中', desc: '财经新闻', url: 'https://s.weibo.com/weibo?q=%E8%82%A1%E5%B8%82' },
+                { title: '教育改革新政', hot: '高', desc: '教育新闻', url: 'https://s.weibo.com/weibo?q=%E6%95%99%E8%82%B2' },
+                { title: '房产市场动向', hot: '中', desc: '房产资讯', url: 'https://s.weibo.com/weibo?q=%E6%88%BF%E4%BA%A7' },
+                { title: '汽车新车发布', hot: '中', desc: '汽车资讯', url: 'https://s.weibo.com/weibo?q=%E6%96%B0%E8%BD%A6' },
+                { title: '旅游攻略分享', hot: '低', desc: '旅游资讯', url: 'https://s.weibo.com/weibo?q=%E6%97%85%E6%B8%B8' },
+                { title: '美食店铺推荐', hot: '低', desc: '美食推荐', url: 'https://s.weibo.com/weibo?q=%E7%BE%8E%E9%A3%9F' },
+                { title: '健康养生知识', hot: '低', desc: '健康资讯', url: 'https://s.weibo.com/weibo?q=%E5%81%A5%E5%BA%B7%E5%85%BB%E7%94%9F' },
+                { title: '运动健身知识', hot: '低', desc: '运动资讯', url: 'https://s.weibo.com/weibo?q=%E8%BF%90%E5%8A%A8%E5%81%A5%E8%BA%AB' },
+                { title: '心理咨询建议', hot: '低', desc: '心理健康', url: 'https://s.weibo.com/weibo?q=%E5%BF%83%E7%90%86%E5%81%A5%E5%BA%B7' },
+                { title: '时尚潮流分析', hot: '低', desc: '时尚资讯', url: 'https://s.weibo.com/weibo?q=%E6%97%B6%E5%B0%9A%E6%BD%AE%E6%B5%81' },
+                { title: '游戏电竞新闻', hot: '高', desc: '游戏新闻', url: 'https://s.weibo.com/weibo?q=%E7%94%B5%E7%AB%9E%E6%B8%B8%E6%88%8F' },
+                { title: '动漫新作推荐', hot: '低', desc: '动漫资讯', url: 'https://s.weibo.com/weibo?q=%E5%8A%A8%E6%BC%AB' },
+                { title: '图书文学推荐', hot: '低', desc: '文学资讯', url: 'https://s.weibo.com/weibo?q=%E6%97%A5%E6%9C%AC%E6%96%B0%E4%B9%A6' },
+                { title: '摄影作品展示', hot: '低', desc: '摄影分享', url: 'https://s.weibo.com/weibo?q=%E6%91%84%E5%BD%B1' },
+                { title: '艺术展览信息', hot: '低', desc: '艺术资讯', url: 'https://s.weibo.com/weibo?q=%E8%89%BA%E6%9C%AF%E5%B1%95' },
+                { title: '设计灵感分享', hot: '低', desc: '设计资讯', url: 'https://s.weibo.com/weibo?q=%E8%AE%BE%E8%AE%A1' },
+                { title: '编程技术分享', hot: '低', desc: '技术资讯', url: 'https://s.weibo.com/weibo?q=%E7%BC%96%E7%A8%8B%E6%8A%80%E6%9C%AF' },
+                { title: '创业项目分享', hot: '低', desc: '创业资讯', url: 'https://s.weibo.com/weibo?q=%E5%88%9B%E4%B8%9A' },
+                { title: '社团活动报道', hot: '低', desc: '社团资讯', url: 'https://s.weibo.com/weibo?q=%E7%A4%BE%E4%BA%A4' }
+            ],
+            'douyin': [
+                { title: '#抖音热歌', hot: '300K', desc: '音乐热点', url: 'https://www.douyin.com/search?kw=%23%E6%8A%96%E9%9F%B3%E7%83%AD%E6%AD%8C' },
+                { title: '#跳舞挑战', hot: '280K', desc: '舞蹈挑战', url: 'https://www.douyin.com/search?kw=%E8%B7%B3%E8%88%9E' },
+                { title: '#美食制作', hot: '250K', desc: '美食教程', url: 'https://www.douyin.com/search?kw=%E7%BE%8E%E9%A3%9F' },
+                { title: '#穿搭分享', hot: '220K', desc: '穿搭视频', url: 'https://www.douyin.com/search?kw=%E7%A9%BF%E6%90%AD' },
+                { title: '#颜值挑战', hot: '190K', desc: '颜值展示', url: 'https://www.douyin.com/search?kw=%E9%A2%9C%E5%80%BC' },
+                { title: '#搞笑段子', hot: '180K', desc: '搞笑视频', url: 'https://www.douyin.com/search?kw=%E6%90%9E%E7%AC%91' },
+                { title: '#剧情短片', hot: '160K', desc: '剧情创意', url: 'https://www.douyin.com/search?kw=%E6%97%A7%E6%83%85' },
+                { title: '#变装秀', hot: '140K', desc: '变装视频', url: 'https://www.douyin.com/search?kw=%E5%8F%98%E8%A3%85' },
+                { title: '#家居改造', hot: '120K', desc: '家居改造', url: 'https://www.douyin.com/search?kw=%E5%AE%B6%E5%B1%85' },
+                { title: '#才艺表演', hot: '100K', desc: '才艺展示', url: 'https://www.douyin.com/search?kw=%E6%89%8D%E8%89%BA' },
+                { title: '#健身挑战', hot: '95K', desc: '健身视频', url: 'https://www.douyin.com/search?kw=%E5%81%A5%E8%BA%AB' },
+                { title: '#宠物趣事', hot: '85K', desc: '宠物视频', url: 'https://www.douyin.com/search?kw=%E5%AE%A0%E7%89%A9' },
+                { title: '#旅游分享', hot: '75K', desc: '旅游视频', url: 'https://www.douyin.com/search?kw=%E6%97%85%E6%B8%B8' },
+                { title: '#化妆教程', hot: '65K', desc: '美妆视频', url: 'https://www.douyin.com/search?kw=%E5%8C%96%E5%A6%86' },
+                { title: '#手工制作', hot: '55K', desc: '手工视频', url: 'https://www.douyin.com/search?kw=%E6%89%8B%E5%B7%A5' },
+                { title: '#卡点视频', hot: '45K', desc: '创意卡点', url: 'https://www.douyin.com/search?kw=%E5%8A%A0%E7%82%B9' },
+                { title: '#开箱测评', hot: '38K', desc: '产品测评', url: 'https://www.douyin.com/search?kw=%E5%BC%80%E7%AE%B1' },
+                { title: '#情侣互动', hot: '32K', desc: '情侣视频', url: 'https://www.douyin.com/search?kw=%E6%83%85%E4%BE%A3' },
+                { title: '#朋友日常', hot: '28K', desc: '生活日常', url: 'https://www.douyin.com/search?kw=%E6%97%A5%E5%B8%B8' },
+                { title: '#工作分享', hot: '24K', desc: '职场视频', url: 'https://www.douyin.com/search?kw=%E5%B7%A5%E4%BD%9C' },
+                { title: '#育儿经验', hot: '20K', desc: '育儿视频', url: 'https://www.douyin.com/search?kw=%E8%82%B2%E5%84%BF' },
+                { title: '#萌宝秀', hot: '18K', desc: '小朋友', url: 'https://www.douyin.com/search?kw=%E8%90%8C%E5%AE%9D' },
+                { title: '#校园生活', hot: '16K', desc: '校园视频', url: 'https://www.douyin.com/search?kw=%E6%A0%A1%E5%9B%AD' },
+                { title: '#情感故事', hot: '14K', desc: '情感分享', url: 'https://www.douyin.com/search?kw=%E6%83%85%E6%84%9F' },
+                { title: '#心灵鸡汤', hot: '12K', desc: '励志内容', url: 'https://www.douyin.com/search?kw=%E9%B8%A1%E6%B1%A4' },
+                { title: '#知识分享', hot: '10K', desc: '教育内容', url: 'https://www.douyin.com/search?kw=%E7%9F%A5%E8%AF%86' },
+                { title: '#方言趣事', hot: '9K', desc: '地方文化', url: 'https://www.douyin.com/search?kw=%E6%96%B9%E8%A8%80' },
+                { title: '#神仙老奶奶', hot: '8K', desc: '长辈趣事', url: 'https://www.douyin.com/search?kw=%E8%80%81%E5%A5%B6%E5%A5%B6' },
+                { title: '#二次元', hot: '7K', desc: '动漫文化', url: 'https://www.douyin.com/search?kw=%E4%BA%8C%E6%AC%A1%E5%85%83' },
+                { title: '#手语翻唱', hot: '6K', desc: '无障碍内容', url: 'https://www.douyin.com/search?kw=%E6%89%8B%E8%AF%AD' }
+            ],
+            'yahoo': [
+                { title: '日本天气预报更新', hot: '高', desc: '天气资讯', url: 'https://news.yahoo.co.jp/categories/domestic' },
+                { title: '股市行情播报', hot: '高', desc: '财经新闻', url: 'https://finance.yahoo.co.jp/' },
+                { title: '娱乐圈最新动态', hot: '中', desc: '娱乐新闻', url: 'https://news.yahoo.co.jp/categories/entertainment' },
+                { title: '体育竞技新闻', hot: '中', desc: '体育新闻', url: 'https://news.yahoo.co.jp/categories/sports' },
+                { title: '科技产业动向', hot: '中', desc: '科技新闻', url: 'https://news.yahoo.co.jp/categories/science' },
+                { title: '社会新闻报道', hot: '高', desc: '时事新闻', url: 'https://news.yahoo.co.jp/categories/domestic' },
+                { title: '政治新闻速报', hot: '高', desc: '政治新闻', url: 'https://news.yahoo.co.jp/categories/politics' },
+                { title: '国际新闻综合', hot: '中', desc: '国际新闻', url: 'https://news.yahoo.co.jp/categories/world' },
+                { title: '电影上映信息', hot: '中', desc: '影视资讯', url: 'https://movies.yahoo.co.jp/' },
+                { title: '电视节目推荐', hot: '低', desc: '电视资讯', url: 'https://tv.yahoo.co.jp/' },
+                { title: '音乐排行榜', hot: '低', desc: '音乐资讯', url: 'https://music.yahoo.co.jp/' },
+                { title: '游戏最新资讯', hot: '中', desc: '游戏新闻', url: 'https://news.yahoo.co.jp/categories/game' },
+                { title: '房产市场动态', hot: '低', desc: '房产资讯', url: 'https://real-estate.yahoo.co.jp/' },
+                { title: '汽车新品发布', hot: '低', desc: '汽车资讯', url: 'https://carview.yahoo.co.jp/' },
+                { title: '旅游热点推荐', hot: '低', desc: '旅游资讯', url: 'https://travel.yahoo.co.jp/' },
+                { title: '美食店铺排行', hot: '低', desc: '美食资讯', url: 'https://tabelog.com/' },
+                { title: '时尚潮流指南', hot: '低', desc: '时尚资讯', url: 'https://fashion.yahoo.co.jp/' },
+                { title: '健康养生提示', hot: '低', desc: '健康资讯', url: 'https://news.yahoo.co.jp/categories/health' },
+                { title: '美容护肤资讯', hot: '低', desc: '美容资讯', url: 'https://beauty.yahoo.co.jp/' },
+                { title: '教育新闻速报', hot: '中', desc: '教育新闻', url: 'https://news.yahoo.co.jp/categories/education' },
+                { title: '儿童教育资讯', hot: '低', desc: '儿童教育', url: 'https://kids.yahoo.co.jp/' },
+                { title: '职场动态分析', hot: '低', desc: '职场资讯', url: 'https://career.yahoo.co.jp/' },
+                { title: '创业项目资讯', hot: '低', desc: '创业新闻', url: 'https://news.yahoo.co.jp/categories/business' },
+                { title: '医疗健康新闻', hot: '中', desc: '医疗资讯', url: 'https://news.yahoo.co.jp/categories/medical' },
+                { title: '环保新闻报道', hot: '低', desc: '环保资讯', url: 'https://news.yahoo.co.jp/categories/local' },
+                { title: '交通运输资讯', hot: '低', desc: '交通新闻', url: 'https://transit.yahoo.co.jp/' },
+                { title: '美国新闻', hot: '中', desc: '美国资讯', url: 'https://news.yahoo.com/' },
+                { title: '中国新闻', hot: '中', desc: '中国资讯', url: 'https://news.yahoo.co.jp/categories/world' },
+                { title: '亚洲新闻', hot: '低', desc: '亚洲资讯', url: 'https://news.yahoo.co.jp/categories/world' },
+                { title: '欧洲新闻', hot: '低', desc: '欧洲资讯', url: 'https://news.yahoo.co.jp/categories/world' }
+            ],
+            'twitter': [
+                { title: '#技术新闻', hot: '320K', desc: '科技行业', url: 'https://twitter.com/search?q=%23%E6%8A%80%E6%9C%AF&src=trend_click' },
+                { title: '#人工智能', hot: '285K', desc: 'AI技术', url: 'https://twitter.com/search?q=%23AI' },
+                { title: '#编程开发', hot: '241K', desc: '软件开发', url: 'https://twitter.com/search?q=%23programming' },
+                { title: '#创业故事', hot: '198K', desc: '创业资讯', url: 'https://twitter.com/search?q=%23startup' },
+                { title: '#互联网观察', hot: '165K', desc: '互联网动态', url: 'https://twitter.com/search?q=%23internet' },
+                { title: '#设计灵感', hot: '142K', desc: '设计资讯', url: 'https://twitter.com/search?q=%23design' },
+                { title: '#游戏开发', hot: '128K', desc: '游戏资讯', url: 'https://twitter.com/search?q=%23gamedev' },
+                { title: '#区块链', hot: '115K', desc: '加密货币', url: 'https://twitter.com/search?q=%23blockchain' },
+                { title: '#云计算', hot: '98K', desc: '云服务', url: 'https://twitter.com/search?q=%23cloud' },
+                { title: '#安全防护', hot: '82K', desc: '网络安全', url: 'https://twitter.com/search?q=%23security' },
+                { title: '#数据分析', hot: '71K', desc: '大数据', url: 'https://twitter.com/search?q=%23bigdata' },
+                { title: '#产品运营', hot: '65K', desc: '产品管理', url: 'https://twitter.com/search?q=%23productmanagement' },
+                { title: '#营销策略', hot: '58K', desc: '市场营销', url: 'https://twitter.com/search?q=%23marketing' },
+                { title: '#品牌建设', hot: '51K', desc: '品牌资讯', url: 'https://twitter.com/search?q=%23branding' },
+                { title: '#用户体验', hot: '45K', desc: 'UX设计', url: 'https://twitter.com/search?q=%23UX' },
+                { title: '#机器学习', hot: '38K', desc: '深度学习', url: 'https://twitter.com/search?q=%23machinelearning' },
+                { title: '#Web3', hot: '32K', desc: '分布式网络', url: 'https://twitter.com/search?q=%23web3' },
+                { title: '#开源项目', hot: '26K', desc: '开源软件', url: 'https://twitter.com/search?q=%23opensource' },
+                { title: '#初创企业', hot: '21K', desc: '创业公司', url: 'https://twitter.com/search?q=%23startups' },
+                { title: '#远程工作', hot: '18K', desc: '工作方式', url: 'https://twitter.com/search?q=%23remotework' },
+                { title: '#团队管理', hot: '15K', desc: '管理策略', url: 'https://twitter.com/search?q=%23management' },
+                { title: '#技能学习', hot: '12K', desc: '教育培训', url: 'https://twitter.com/search?q=%23learning' },
+                { title: '#职业发展', hot: '10K', desc: '职业规划', url: 'https://twitter.com/search?q=%23career' },
+                { title: '#融资新闻', hot: '8K', desc: '投融资', url: 'https://twitter.com/search?q=%23funding' },
+                { title: '#并购交易', hot: '7K', desc: '企业并购', url: 'https://twitter.com/search?q=%23m%26a' },
+                { title: '#市场分析', hot: '6K', desc: '行业分析', url: 'https://twitter.com/search?q=%23marketanalysis' },
+                { title: '#竞品对标', hot: '5K', desc: '竞争分析', url: 'https://twitter.com/search?q=%23competitive' },
+                { title: '#用户反馈', hot: '4K', desc: '客户服务', url: 'https://twitter.com/search?q=%23feedback' },
+                { title: '#行业趋势', hot: '3K', desc: '发展趋势', url: 'https://twitter.com/search?q=%23trend' },
+                { title: '#科技评论', hot: '2K', desc: '评论观点', url: 'https://twitter.com/search?q=%23techcomment' }
+            ],
+            'google': [
+                { title: '最新科技产品发布', hot: '100K+', desc: '新品发布', url: 'https://www.google.com/search?q=%E6%96%B0%E5%93%81%E5%8F%91%E5%B8%83' },
+                { title: 'AI技术发展趋势', hot: '85K+', desc: '人工智能', url: 'https://www.google.com/search?q=AI%E6%8A%80%E6%9C%AF' },
+                { title: '编程教程大全', hot: '72K+', desc: '编程学习', url: 'https://www.google.com/search?q=%E7%BC%96%E7%A8%8B%E6%95%99%E7%A8%8B' },
+                { title: '健康生活方式', hot: '68K+', desc: '健康知识', url: 'https://www.google.com/search?q=%E5%81%A5%E5%BA%B7%E7%94%9F%E6%B4%BB' },
+                { title: '投资理财知识', hot: '55K+', desc: '理财教育', url: 'https://www.google.com/search?q=%E7%90%86%E8%B4%A2%E7%9F%A5%E8%AF%86' },
+                { title: '旅游景点推荐', hot: '48K+', desc: '旅游指南', url: 'https://www.google.com/search?q=%E6%97%85%E6%B8%B8%E6%99%AF%E7%82%B9' },
+                { title: '美食做法教程', hot: '45K+', desc: '烹饪教程', url: 'https://www.google.com/search?q=%E7%BE%8E%E9%A3%9F%E9%A3%9F%E8%B0%B1' },
+                { title: '减肥健身方法', hot: '42K+', desc: '健身指南', url: 'https://www.google.com/search?q=%E5%87%8F%E8%82%A5%E5%81%A5%E8%BA%AB' },
+                { title: '穿搭搭配技巧', hot: '38K+', desc: '时尚指南', url: 'https://www.google.com/search?q=%E7%A9%BF%E6%90%AD%E6%8A%80%E5%B7%A7' },
+                { title: '护肤美容知识', hot: '35K+', desc: '美容知识', url: 'https://www.google.com/search?q=%E6%8A%A4%E8%82%A4%E7%BE%8E%E5%AE%B9' },
+                { title: '工作效率提升', hot: '32K+', desc: '工作技巧', url: 'https://www.google.com/search?q=%E5%B7%A5%E4%BD%9C%E6%95%88%E7%8E%87' },
+                { title: '学习方法论', hot: '29K+', desc: '学习技巧', url: 'https://www.google.com/search?q=%E5%AD%A6%E4%B9%A0%E6%96%B9%E6%B3%95' },
+                { title: '个人发展规划', hot: '26K+', desc: '人生规划', url: 'https://www.google.com/search?q=%E4%B8%AA%E4%BA%BA%E5%8F%91%E5%B1%95' },
+                { title: '心理健康咨询', hot: '23K+', desc: '心理健康', url: 'https://www.google.com/search?q=%E5%BF%83%E7%90%86%E5%81%A5%E5%BA%B7' },
+                { title: '家居装修设计', hot: '20K+', desc: '装修指南', url: 'https://www.google.com/search?q=%E5%AE%B6%E5%B1%85%E8%A3%85%E4%BF%AE' },
+                { title: '宠物养护知识', hot: '18K+', desc: '宠物饲养', url: 'https://www.google.com/search?q=%E5%AE%A0%E7%89%A9%E5%85%BB%E6%8A%A4' },
+                { title: '汽车购买指南', hot: '16K+', desc: '汽车购买', url: 'https://www.google.com/search?q=%E6%B1%BD%E8%BD%A6%E8%B4%AD%E4%B9%B0' },
+                { title: '房产投资建议', hot: '14K+', desc: '房产投资', url: 'https://www.google.com/search?q=%E6%88%BF%E4%BA%A7%E6%8A%95%E8%B5%84' },
+                { title: '保险选择方案', hot: '12K+', desc: '保险知识', url: 'https://www.google.com/search?q=%E4%BF%9D%E9%99%A9%E9%80%89%E6%8B%A9' },
+                { title: '教育培训推荐', hot: '10K+', desc: '在线教育', url: 'https://www.google.com/search?q=%E5%9C%A8%E7%BA%BF%E6%95%99%E8%82%B2' },
+                { title: '创业项目分析', hot: '9K+', desc: '创业指南', url: 'https://www.google.com/search?q=%E5%88%9B%E4%B8%9A%E9%A1%B9%E7%9B%AE' },
+                { title: '商机探索', hot: '8K+', desc: '商业机会', url: 'https://www.google.com/search?q=%E5%95%86%E6%9C%BA' },
+                { title: '社交媒体技巧', hot: '7K+', desc: '社交技能', url: 'https://www.google.com/search?q=%E7%A4%BE%E4%BA%A4%E5%AA%92%E4%BD%93' },
+                { title: '摄影技巧分享', hot: '6K+', desc: '摄影教程', url: 'https://www.google.com/search?q=%E6%91%84%E5%BD%B1%E6%8A%80%E5%B7%A7' },
+                { title: '视频制作教程', hot: '5K+', desc: '视频制作', url: 'https://www.google.com/search?q=%E8%A7%86%E9%A2%91%E5%88%B6%E4%BD%9C' },
+                { title: '音乐制作指南', hot: '4K+', desc: '音乐教程', url: 'https://www.google.com/search?q=%E9%9F%B3%E4%B9%90%E5%88%B6%E4%BD%9C' },
+                { title: '艺术创作灵感', hot: '3K+', desc: '艺术指南', url: 'https://www.google.com/search?q=%E8%89%BA%E6%9C%AF%E5%88%9B%E4%BD%9C' },
+                { title: '文学阅读推荐', hot: '3K+', desc: '书籍推荐', url: 'https://www.google.com/search?q=%E4%BA%91%E9%98%85%E8%AF%BB' },
+                { title: '电影评论分析', hot: '2K+', desc: '影视评论', url: 'https://www.google.com/search?q=%E7%94%B5%E5%BD%B1%E8%AF%84%E8%AE%BA' },
+                { title: '游戏攻略大全', hot: '2K+', desc: '游戏指南', url: 'https://www.google.com/search?q=%E6%B8%B8%E6%88%8F%E6%94%BB%E7%95%A5' }
+            ],
+            'reddit': [
+                { title: 'Best Programming Tips 2024', hot: '👍 45K', desc: '编程技巧', url: 'https://www.reddit.com/r/programming/' },
+                { title: 'How to Start Your Coding Journey', hot: '👍 38K', desc: '编程入门', url: 'https://www.reddit.com/r/learnprogramming/' },
+                { title: 'Life Hacks That Actually Work', hot: '👍 32K', desc: '生活技巧', url: 'https://www.reddit.com/r/lifehacks/' },
+                { title: 'Amazing Tech Gadgets Review', hot: '👍 28K', desc: '科技产品', url: 'https://www.reddit.com/r/technology/' },
+                { title: 'Career Advice Thread', hot: '👍 25K', desc: '职业建议', url: 'https://www.reddit.com/r/careerguidance/' },
+                { title: 'Travel Tips and Recommendations', hot: '👍 22K', desc: '旅游建议', url: 'https://www.reddit.com/r/travel/' },
+                { title: 'Best Food Recipes', hot: '👍 20K', desc: '食谱分享', url: 'https://www.reddit.com/r/recipes/' },
+                { title: 'Fitness Journey Stories', hot: '👍 18K', desc: '健身故事', url: 'https://www.reddit.com/r/fitness/' },
+                { title: 'Learning Python Guide', hot: '👍 16K', desc: 'Python教程', url: 'https://www.reddit.com/r/learnpython/' },
+                { title: 'Web Development Trends', hot: '👍 14K', desc: '网页开发', url: 'https://www.reddit.com/r/webdev/' },
+                { title: 'Cryptocurrency Discussion', hot: '👍 12K', desc: '加密货币', url: 'https://www.reddit.com/r/cryptocurrency/' },
+                { title: 'AI and Machine Learning', hot: '👍 11K', desc: 'AI讨论', url: 'https://www.reddit.com/r/MachineLearning/' },
+                { title: 'Game Development Tips', hot: '👍 10K', desc: '游戏开发', url: 'https://www.reddit.com/r/gamedev/' },
+                { title: 'Photography for Beginners', hot: '👍 9K', desc: '摄影教程', url: 'https://www.reddit.com/r/photography/' },
+                { title: 'Video Editing Guide', hot: '👍 8K', desc: '视频编辑', url: 'https://www.reddit.com/r/VideoEditing/' },
+                { title: 'Mental Health Support', hot: '👍 7K', desc: '心理健康', url: 'https://www.reddit.com/r/mentalhealth/' },
+                { title: 'DIY Home Projects', hot: '👍 6K', desc: '家居DIY', url: 'https://www.reddit.com/r/DIY/' },
+                { title: 'Pet Care Tips', hot: '👍 5K', desc: '宠物护理', url: 'https://www.reddit.com/r/Pets/' },
+                { title: 'Relationship Advice', hot: '👍 4K', desc: '感情建议', url: 'https://www.reddit.com/r/relationship_advice/' },
+                { title: 'Parenting Tips', hot: '👍 3K', desc: '育儿建议', url: 'https://www.reddit.com/r/Parenting/' },
+                { title: 'Music Production Tutorial', hot: '👍 3K', desc: '音乐制作', url: 'https://www.reddit.com/r/musicproduction/' },
+                { title: 'Writing Advice', hot: '👍 2K', desc: '写作建议', url: 'https://www.reddit.com/r/writing/' },
+                { title: 'Movie Recommendations', hot: '👍 2K', desc: '电影推荐', url: 'https://www.reddit.com/r/movies/' },
+                { title: 'Book Discussion', hot: '👍 1.5K', desc: '书籍讨论', url: 'https://www.reddit.com/r/books/' },
+                { title: 'Science Facts', hot: '👍 1.3K', desc: '科学知识', url: 'https://www.reddit.com/r/science/' },
+                { title: 'History Lessons', hot: '👍 1.2K', desc: '历史知识', url: 'https://www.reddit.com/r/history/' },
+                { title: 'Art Showcase', hot: '👍 1K', desc: '艺术展示', url: 'https://www.reddit.com/r/Art/' },
+                { title: 'Design Inspiration', hot: '👍 0.9K', desc: '设计灵感', url: 'https://www.reddit.com/r/Design/' },
+                { title: 'Fashion Tips', hot: '👍 0.8K', desc: '时尚建议', url: 'https://www.reddit.com/r/fashion/' },
+                { title: 'Language Learning', hot: '👍 0.7K', desc: '语言学习', url: 'https://www.reddit.com/r/languagelearning/' }
+            ]
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            initTabs();
+            loadTrending('zhihu');
+        });
+
+        // 初始化标签页
+        function initTabs() {
+            const tabs = document.querySelectorAll('.tab-btn');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const platform = tab.dataset.platform;
+                    switchTab(platform);
+                    loadTrending(platform);
+                });
+            });
+        }
+
+        // 切换标签页
+        function switchTab(platform) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+
+            document.querySelector(`[data-platform="${platform}"]`).classList.add('active');
+            document.getElementById(platform).classList.add('active');
+        }
+
+        // 加载热搜数据
+        async function loadTrending(platform) {
+            const container = document.getElementById(platform);
+            
+            // 直接从本地模拟数据获取
+            const data = MOCK_DATA[platform] || [];
+            const items = data.map((item, index) => ({
+                rank: index + 1,
+                title: item.title,
+                url: item.url,
+                hot: item.hot,
+                description: item.desc
+            }));
+
+            renderTrending(container, items, platform);
+        }
+
+        // 渲染热搜列表
+        function renderTrending(container, items, platform) {
+            if (!items || items.length === 0) {
+                container.innerHTML = '<div class="error">暂无数据</div>';
+                return;
+            }
+
+            const html = `
+                <div class="count-info">共 ${items.length} 条热搜</div>
+                <ul class="trending-list">
+                    ${items.map((item, index) => `
+                        <li class="trending-item rank-${Math.min(index + 1, 3)}" onclick="openTrending('${item.url}')">
+                            <div class="rank">${index + 1}</div>
+                            <div class="trending-info">
+                                <div class="trending-title">${escapeHtml(item.title)}</div>
+                                <div class="trending-meta">
+                                    ${item.hot ? `<span class="trending-hot">🔥 ${escapeHtml(item.hot)}</span>` : ''}
+                                    ${item.description ? `<span>${escapeHtml(item.description)}</span>` : ''}
+                                </div>
+                            </div>
+                        </li>
+                    `).join('')}
+                </ul>
+                <button class="refresh-btn" onclick="location.reload()">🔄 刷新</button>
+                <div class="last-update">最后更新: ${new Date().toLocaleTimeString('zh-CN')}</div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        // 打开热搜链接
+        function openTrending(url) {
+            if (url && url !== '#' && url !== 'undefined') {
+                window.open(url, '_blank');
+            }
+        }
+
+        // HTML转义
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>
